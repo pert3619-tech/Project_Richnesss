@@ -1,0 +1,79 @@
+name: AI Video Style Factory
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_video_url:
+        description: 'Ham Video Linki (YT, IG, TT, X)'
+        required: true
+        type: string
+      reference_video_url:
+        description: 'Tarzı Kopyalanacak Referans Video Linki'
+        required: true
+        type: string
+      extra_prompt:
+        description: 'Ek İstekler (Örn: Agresif kesimler yap, ilk 3 saniye hook koy)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  produce-video:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Eski Artifactleri Temizle (Kota Dolmasın)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const artifacts = await github.rest.actions.listArtifactsForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+            });
+            for (const artifact of artifacts.data.artifacts) {
+              await github.rest.actions.deleteArtifact({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                artifact_id: artifact.id,
+              });
+            }
+
+      - name: Repoyu Çek
+        uses: actions/checkout@v4
+
+      - name: Python & Sistem Araçlarını Kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: FFmpeg ve Fontları Kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install -r requirements.txt
+
+      - name: Opsiyonel YouTube Cookies Hazırla
+        if: ${{ secrets.YOUTUBE_COOKIES != '' }}
+        run: |
+          echo "${{ secrets.YOUTUBE_COOKIES }}" > cookies.txt
+
+      - name: AI Video Pipeline Çalıştır
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SOURCE_VIDEO_URL: ${{ inputs.source_video_url }}
+          REFERENCE_VIDEO_URL: ${{ inputs.reference_video_url }}
+          EXTRA_PROMPT: ${{ inputs.extra_prompt }}
+        run: |
+          python src/main.py
+
+      - name: Çıktıyı Yükle (1 gün sonra otomatik silinir)
+        uses: actions/upload-artifact@v4
+        with:
+          name: edited-reel
+          path: output/final_reel.mp4
+          retention-days: 1

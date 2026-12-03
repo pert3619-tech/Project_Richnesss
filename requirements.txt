@@ -1,0 +1,8 @@
+google-genai>=1.0.0
+yt-dlp
+librosa
+soundfile
+numpy
+faster-whisper
+pydantic
+requests
