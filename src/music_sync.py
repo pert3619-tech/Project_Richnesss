@@ -1,6 +1,5 @@
 import json
 import os
-import requests
 import librosa
 from google import genai
 from google.genai import types
@@ -10,28 +9,33 @@ def select_music_from_catalog(style: dict, extra_prompt: str) -> str | None:
     if not style.get("use_music", True):
         return None
 
-    catalog_path = "music/catalog.json"
-    if not os.path.exists(catalog_path):
-        print("Katalog bulunamadı, müziksiz devam ediliyor.")
+    music_dir = "music"
+    exts = (".mp3", ".wav", ".m4a", ".aac", ".ogg")
+    files_map = {}
+
+    if os.path.exists(music_dir):
+        for root, _, filenames in os.walk(music_dir):
+            for fname in filenames:
+                if fname.lower().endswith(exts):
+                    rel_path = os.path.relpath(os.path.join(root, fname), music_dir)
+                    files_map[rel_path] = os.path.join(root, fname)
+
+    if not files_map:
+        print("Müzik klasöründe şarkı bulunamadı, müziksiz devam ediliyor.")
         return None
 
-    with open(catalog_path, "r", encoding="utf-8") as f:
-        catalog = json.load(f)
-
-    if not catalog:
-        return None
-
+    file_names = list(files_map.keys())
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     prompt = f"""
     Video tarzı ve ruh hali: {style.get('desired_mood')}
     Tarz özeti: {style.get('style_summary')}
     Kullanıcı isteği: {extra_prompt}
 
-    Aşağıdaki müzik kataloğundan bu video için EN UYGUN olan şarkının "id" değerini seç.
-    Katalog:
-    {json.dumps(catalog, ensure_ascii=False)}
+    Aşağıdaki şarkı dosya adlarından bu video türüne ve ritmine EN UYGUN olanını seç.
+    Şarkı listesi:
+    {json.dumps(file_names, ensure_ascii=False)}
 
-    Sadece JSON döndür: {{"selected_id": "..."}}
+    Sadece JSON döndür: {{"selected_file": "dosya_adi"}}
     """
 
     res = client.models.generate_content(
@@ -39,25 +43,13 @@ def select_music_from_catalog(style: dict, extra_prompt: str) -> str | None:
         contents=prompt,
         config=types.GenerateContentConfig(response_mime_type="application/json")
     )
-    selected_id = json.loads(res.text)["selected_id"]
+    selected_name = json.loads(res.text).get("selected_file")
 
-    chosen = next((item for item in catalog if item["id"] == selected_id), catalog[0])
-    print(f"Seçilen müzik: {chosen['id']} ({chosen['genre']})")
+    if selected_name not in files_map:
+        selected_name = file_names[0]
 
-    if chosen.get("url"):
-        dl_path = "work/bg_music.mp3"
-        r = requests.get(chosen["url"], timeout=60)
-        r.raise_for_status()
-        with open(dl_path, "wb") as f:
-            f.write(r.content)
-        return dl_path
-
-    local_path = os.path.join("music", chosen["file"])
-    if os.path.exists(local_path):
-        return local_path
-
-    print(f"Uyarı: Müzik dosyası bulunamadı ({local_path})")
-    return None
+    print(f"Seçilen müzik: {selected_name}")
+    return files_map[selected_name]
 
 
 def analyze_beats(music_path: str, beats_per_cut: int = 4) -> dict:

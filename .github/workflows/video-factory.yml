@@ -16,6 +16,11 @@ on:
         required: false
         default: ''
         type: string
+      refresh_music:
+        description: 'Drive müzik klasörünü yeniden indir (Yeni şarkı eklediysen işaretle)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: write
@@ -51,11 +56,33 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
-      - name: FFmpeg ve Fontları Kur
+      - name: FFmpeg ve Kütüphaneleri Kur
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core
           pip install -r requirements.txt
+
+      - name: Müzik Cache Kontrolü
+        uses: actions/cache@v4
+        with:
+          path: music
+          key: music-pool-${{ inputs.refresh_music && github.run_id || 'latest' }}
+          restore-keys: |
+            music-pool-
+
+      - name: Google Drive'dan Müzikleri Çek
+        if: ${{ secrets.GDRIVE_MUSIC_URL != '' }}
+        env:
+          GDRIVE_MUSIC_URL: ${{ secrets.GDRIVE_MUSIC_URL }}
+          REFRESH_MUSIC: ${{ inputs.refresh_music }}
+        run: |
+          mkdir -p music
+          if [ "$REFRESH_MUSIC" == "true" ] || [ -z "$(find music -type f \( -iname '*.mp3' -o -iname '*.wav' -o -iname '*.m4a' \))" ]; then
+            rm -rf music/*
+            python -c "import gdown, os; gdown.download_folder(url=os.environ['GDRIVE_MUSIC_URL'], output='music', quiet=False, remaining_ok=True)"
+          else
+            echo "Müzikler cache'ten yüklendi."
+          fi
 
       - name: Opsiyonel YouTube Cookies Hazırla
         if: ${{ secrets.YOUTUBE_COOKIES != '' }}
