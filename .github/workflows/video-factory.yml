@@ -66,18 +66,19 @@ jobs:
         uses: actions/cache@v4
         with:
           path: music
-          key: music-pool-${{ inputs.refresh_music && github.run_id || 'latest' }}
+          key: music-pool-${{ inputs.refresh_music == true && github.run_id || 'latest' }}
           restore-keys: |
             music-pool-
 
       - name: Google Drive'dan Müzikleri Çek
-        if: ${{ secrets.GDRIVE_MUSIC_URL != '' }}
         env:
           GDRIVE_MUSIC_URL: ${{ secrets.GDRIVE_MUSIC_URL }}
           REFRESH_MUSIC: ${{ inputs.refresh_music }}
         run: |
           mkdir -p music
-          if [ "$REFRESH_MUSIC" == "true" ] || [ -z "$(find music -type f \( -iname '*.mp3' -o -iname '*.wav' -o -iname '*.m4a' \))" ]; then
+          if [ -z "$GDRIVE_MUSIC_URL" ]; then
+            echo "GDRIVE_MUSIC_URL tanımlı değil, atlanıyor."
+          elif [ "$REFRESH_MUSIC" == "true" ] || [ -z "$(find music -type f \( -iname '*.mp3' -o -iname '*.wav' -o -iname '*.m4a' \))" ]; then
             rm -rf music/*
             python -c "import gdown, os; gdown.download_folder(url=os.environ['GDRIVE_MUSIC_URL'], output='music', quiet=False, remaining_ok=True)"
           else
@@ -85,9 +86,13 @@ jobs:
           fi
 
       - name: Opsiyonel YouTube Cookies Hazırla
-        if: ${{ secrets.YOUTUBE_COOKIES != '' }}
+        env:
+          YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
         run: |
-          echo "${{ secrets.YOUTUBE_COOKIES }}" > cookies.txt
+          if [ -n "$YOUTUBE_COOKIES" ]; then
+            printf '%s\n' "$YOUTUBE_COOKIES" > cookies.txt
+            echo "Cookies hazırlandı."
+          fi
 
       - name: AI Video Pipeline Çalıştır
         env:
