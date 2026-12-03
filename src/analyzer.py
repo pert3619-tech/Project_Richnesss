@@ -18,7 +18,7 @@ def run_cmd(cmd):
 
 
 def get_ytdlp_base_args():
-    args = ["yt-dlp", "--no-playlist"]
+    args = ["yt-dlp", "--no-playlist", "--js-runtimes", "node"]
     if os.path.exists("cookies.txt"):
         args.extend(["--cookies", "cookies.txt"])
     return args
