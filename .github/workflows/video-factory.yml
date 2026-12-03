@@ -80,13 +80,7 @@ jobs:
             echo "GDRIVE_MUSIC_URL tanımlı değil, atlanıyor."
           elif [ "$REFRESH_MUSIC" == "true" ] || [ -z "$(find music -type f \( -iname '*.mp3' -o -iname '*.wav' -o -iname '*.m4a' \))" ]; then
             rm -rf music/*
-            python -c "
-import gdown, os
-try:
-    gdown.download_folder(url=os.environ['GDRIVE_MUSIC_URL'], output='music', quiet=False)
-except Exception as e:
-    print('Drive indirme uyarisi:', e)
-"
+            python -c "import gdown, os; gdown.download_folder(url=os.environ['GDRIVE_MUSIC_URL'], output='music', quiet=False)" || echo "Drive indirme uyarisi alindi, inenlerle devam ediliyor."
           else
             echo "Müzikler cache'ten yüklendi."
           fi
